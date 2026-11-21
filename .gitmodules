@@ -1,0 +1,6 @@
+[submodule "external/GR-1"]
+	path = external/GR-1
+	url = https://github.com/bytedance/GR-1.git
+[submodule "external/openpi"]
+	path = external/openpi
+	url = https://github.com/Physical-Intelligence/openpi.git

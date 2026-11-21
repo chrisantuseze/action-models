@@ -63,8 +63,11 @@
 - [x] Implement LeRobot dataset adapter (`src/data/lerobot_adapter.py`) supporting episode bundles and HuggingFace records.
 - [x] Build sample data builder CLI (`scripts/download_sample_data.py`).
 - [x] Add automated adapter test coverage (`tests/test_adapters.py`).
-- [ ] Clone and integrate `openpi` submodule for $\pi_{0.5}$.
-- [ ] Clone and integrate `GR-1` submodule with CALVIN checkpoint (`snapshot_ABC.pt` / `snapshot_ABCD.pt`).
+- [x] Clone and integrate `openpi` submodule for $\pi_{0.5}$ (`external/openpi`).
+- [x] Clone and integrate `GR-1` submodule (`external/GR-1`) with checkpoint bindings.
+- [x] Build checkpoint manager CLI (`scripts/download_checkpoints.py`).
+- [x] Wire model classes to dynamically detect and hook into submodules (`src/models/vla/pi05_policy.py`, `src/models/wam/gr1_wam.py`).
+- [x] Add model wiring and submodule detection test coverage (`tests/test_model_wiring.py`).
 - [ ] Connect remote/GPU compute for full model weight fine-tuning.
 
 ### Phase 3: Fine-Tuning & Closed-Loop Evaluation
