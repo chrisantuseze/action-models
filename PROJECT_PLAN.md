@@ -58,11 +58,14 @@
 - [x] Implement the `ImaginationRanker` synergy module.
 - [x] Add automated unit tests.
 
-### Phase 2: Environment & Pretrained Weight Setup
-- [ ] Install full PyTorch + CUDA stack on GPU target machine.
+### Phase 2: Dataset Adapters & Pretrained Setup
+- [x] Implement CALVIN dataset adapter (`src/data/calvin_adapter.py`) supporting step NPZs and `auto_lang_ann.npy`.
+- [x] Implement LeRobot dataset adapter (`src/data/lerobot_adapter.py`) supporting episode bundles and HuggingFace records.
+- [x] Build sample data builder CLI (`scripts/download_sample_data.py`).
+- [x] Add automated adapter test coverage (`tests/test_adapters.py`).
 - [ ] Clone and integrate `openpi` submodule for $\pi_{0.5}$.
 - [ ] Clone and integrate `GR-1` submodule with CALVIN checkpoint (`snapshot_ABC.pt` / `snapshot_ABCD.pt`).
-- [ ] Download CALVIN LMDB subset (or LeRobot ALOHA dataset).
+- [ ] Connect remote/GPU compute for full model weight fine-tuning.
 
 ### Phase 3: Fine-Tuning & Closed-Loop Evaluation
 - [ ] Fine-tune $\pi_{0.5}$ on CALVIN/ALOHA dataset using LoRA.
