@@ -1,0 +1,14 @@
+model:
+  name: "gr1"
+  provider: "bytedance"
+  vision_backbone: "mae_vit_base"
+  action_head: "mlp"
+  action_dim: 7
+  predict_future_frames: true
+  num_future_frames: 1
+data:
+  image_size: [224, 224]
+  sequence_length: 4
+benchmark:
+  name: "calvin"
+  split: "ABCD_D"
