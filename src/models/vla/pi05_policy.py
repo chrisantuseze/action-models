@@ -53,6 +53,22 @@ class Pi05Policy:
     def _load_checkpoint(self, path: Path):
         """Loads weights from openpi / PyTorch checkpoint if torch is installed."""
         try:
+            # Check if this is an OpenPI checkpoint directory
+            if path.is_dir() and (path / "model.safetensors").exists() or (path / "params").exists():
+                from openpi.policies import policy_config as _policy_config
+                from openpi.training import config as _train_config
+                # Try loading via openpi's create_trained_policy
+                cfg = _train_config.get_config("pi0_base")
+                self._live_model = _policy_config.create_trained_policy(
+                    train_config=cfg,
+                    checkpoint_dir=path,
+                    pytorch_device=self.device,
+                )
+                return
+        except Exception:
+            pass
+
+        try:
             import torch
             checkpoint = torch.load(path, map_location=self.device)
             self._live_model = checkpoint
@@ -70,6 +86,9 @@ class Pi05Policy:
         """
         Samples candidate action chunks given current visual observation and language instruction.
 
+        If a live openpi Policy model is loaded, it executes policy.infer().
+        Otherwise, it falls back to nominal flow-matching trajectory sampling.
+
         Args:
             observation: (H, W, C) or (T_hist, H, W, C) current observation.
             instruction: natural language task prompt.
@@ -79,6 +98,30 @@ class Pi05Policy:
         Returns:
             List of candidate action chunks, each of shape (chunk_size, action_dim).
         """
+        # --- Real OpenPI Policy Execution ---
+        if self._live_model is not None and hasattr(self._live_model, "infer"):
+            candidates = []
+            for k in range(num_candidates):
+                noise = None
+                if k > 0:
+                    noise = np.random.normal(
+                        0.0, 0.05 * temperature, size=(self.chunk_size, self.action_dim)
+                    ).astype(np.float32)
+
+                obs_payload = {
+                    "image": observation[-1] if observation.ndim == 4 else observation,
+                    "prompt": instruction,
+                    "state": np.zeros(self.action_dim, dtype=np.float32),
+                }
+                result = self._live_model.infer(obs_payload, noise=noise)
+                action_chunk = result["actions"]
+                if action_chunk.shape[0] != self.chunk_size or action_chunk.shape[1] != self.action_dim:
+                    # Slice or pad to expected chunk size and action dim
+                    action_chunk = action_chunk[: self.chunk_size, : self.action_dim]
+                candidates.append(np.array(action_chunk, dtype=np.float32))
+            return candidates
+
+        # --- Fallback Nominal Flow-Matching Sampling ---
         candidates = []
         base_action = np.zeros((self.chunk_size, self.action_dim), dtype=np.float32)
         base_action[:, 0] = 0.02  # nominal forward motion

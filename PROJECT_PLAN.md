@@ -67,7 +67,14 @@
 - [x] Clone and integrate `GR-1` submodule (`external/GR-1`) with checkpoint bindings.
 - [x] Build checkpoint manager CLI (`scripts/download_checkpoints.py`).
 - [x] Wire model classes to dynamically detect and hook into submodules (`src/models/vla/pi05_policy.py`, `src/models/wam/gr1_wam.py`).
-- [x] Add model wiring and submodule detection test coverage (`tests/test_model_wiring.py`).
+- [x] Implement real neural forward execution dispatch: `policy.infer(...)` for $\pi_{0.5}$ and `policy(...)`/`step()` for GR-1.
+- [x] Add model wiring and live dispatch test coverage (`tests/test_model_wiring.py`).
+
+### Phase 3: Closed-Loop Simulation & Evaluation Harness
+- [x] Implement CALVIN simulation environment wrapper (`src/envs/calvin_env.py`).
+- [x] Implement multi-step policy evaluation runner (`src/evaluators/benchmark_runner.py`).
+- [x] Implement closed-loop benchmark comparison CLI (`scripts/run_benchmark_eval.py`).
+- [x] Add automated evaluation harness test coverage (`tests/test_evaluation.py`).
 - [ ] Connect remote/GPU compute for full model weight fine-tuning.
 
 ### Phase 3: Fine-Tuning & Closed-Loop Evaluation
