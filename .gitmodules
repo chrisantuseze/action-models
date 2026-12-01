@@ -4,3 +4,6 @@
 [submodule "external/openpi"]
 	path = external/openpi
 	url = https://github.com/Physical-Intelligence/openpi.git
+[submodule "external/calvin"]
+	path = external/calvin
+	url = https://github.com/mees/calvin.git

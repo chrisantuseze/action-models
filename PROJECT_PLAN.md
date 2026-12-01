@@ -15,32 +15,36 @@
 * **Input $\to$ Output:** $(O_t, \text{Language}) \longrightarrow \hat{A}_{t:t+H}$ (high-frequency action chunks).
 * **Reference Repository:** [`Physical-Intelligence/openpi`](https://github.com/Physical-Intelligence/openpi).
 
-### B. WAM Baseline: GR-1 (ByteDance Research)
-* **Paradigm:** Joint Video-Language-Action / World Action Foundation Model.
-* **Architecture:** Causal GPT-style transformer with MAE ViT visual encoder pre-trained on internet-scale video (Ego4D / web data).
-* **Key Innovation:** Jointly predicts future visual observations ($\hat{O}_{t+1}$) and robot actions ($\hat{A}_t$) end-to-end.
-* **Input $\to$ Output:** $(O_{\le t}, A_{< t}, \text{Language}) \longrightarrow (\hat{O}_{t:t+H}, \hat{A}_{t:t+H})$.
-* **Reference Repository:** [`bytedance/GR-1`](https://github.com/bytedance/GR-1).
+### B. World-Action Model: ACWM (Action-Conditioned World-Action Model, this repo)
+* **Why not GR-1 directly:** GR-1's `forward(rgb, hand_rgb, state, language, attention_mask)` takes no actions as input,
+  so it cannot predict the consequence of a *given* candidate action chunk, which is what re-ranking needs.
+  GR-1 remains in `external/GR-1` as a reference/baseline.
+* **Architecture:** GR-1-style causal transformer over `[lang] | z_t | s_t | a_t | …` with a block-causal mask;
+  frozen DINOv2-S latents (CLS + 4×4 pooled patches per camera).
+* **Input $\to$ Output:**
+  * policy read-out at $s_t$: $(z_{\le t}, s_{\le t}, a_{<t}, \text{lang}) \to \hat{A}_{t:t+k}$ and task progress $\hat p_t$;
+  * dynamics read-out at $a_t$: $(z_{\le t}, s_{\le t}, a_{\le t}, \text{lang}) \to (\hat z_{t+1}, \hat s_{t+1})$.
+* **Imagination:** autoregressive latent rollout of any candidate plan (`ACWM.imagine`).
 
 ---
 
 ## 2. Research Synergies to Explore
 
 1. **Direct Execution vs. Foresight:**
-   * Benchmark reactive flow-matched actions ($\pi_{0.5}$) against joint predictive actions (GR-1) on ambiguous scenes, novel object layouts, and visual clutter.
+   * Benchmark reactive flow-matched actions ($\pi_{0.5}$) against ACWM's world-model-trained action head on ambiguous scenes, novel object layouts, and visual clutter.
 2. **Imagination-Guided Action Filtering & Re-ranking:**
    * Sample $K$ candidate action chunk trajectories from $\pi_{0.5}$'s flow matching distribution.
-   * Roll each candidate chunk forward through GR-1's world model to generate imagined future frames $\hat{O}_{t+H}^{(k)}$.
-   * Score candidates using a visual goal similarity or task progress discriminator to select the optimal action trajectory before sending motor commands to the robot.
+   * Roll each candidate chunk forward through ACWM, conditioned on the candidate's actions, to imagine future latents $\hat{z}_{t+H}^{(k)}$.
+   * Score candidates by imagined task-progress gain (plus optional agreement with ACWM's own action prediction) and execute the best (`src/policies/synergy.py`).
 3. **Dynamics Pretraining Transfer:**
-   * Compare sample-efficiency when fine-tuning GR-1 (which has world dynamics priors) versus $\pi_{0.5}$ on few-shot demonstration regimes (e.g., 5, 20, 50 demonstrations).
+   * Compare sample-efficiency when training ACWM (dynamics-supervised) versus $\pi_{0.5}$ on few-shot demonstration regimes (e.g., 5, 20, 50 demonstrations).
 
 ---
 
 ## 3. Data & Benchmark Strategy
 
 * **Primary Simulation Benchmark:** **CALVIN** (PyBullet multi-task manipulation, 34 tasks, 7-DoF actions).
-  * Data available via Hugging Face (`StarCycle/calvin_lmdb`).
+  * Official splits from calvin.cs.uni-freiburg.de via `scripts/calvin/download_data.sh {debug,D,ABC,ABCD}`; benchmark: ABC→D.
 * **Secondary / Embodied Benchmark:** **LeRobot ALOHA Sim** (`lerobot/aloha_sim_transfer_cube_human`, `lerobot/aloha_sim_insertion_human`).
 * **Zero-Download Synthetic Oracle:**
   * Built-in synthetic trajectory generator in `src/data/synthetic_generator.py` for testing and debugging pipelines without downloading 30+ GB datasets.
@@ -49,40 +53,28 @@
 
 ## 4. Phased Roadmap & Progress Checklist
 
-### Phase 1: Project Scaffolding & Unified Interface (Current)
-- [x] Initialize Git repository and directory layout.
-- [x] Configure standalone Python package tooling (`uv`).
-- [x] Implement `UnifiedTrajectoryDataset` supporting both VLA chunking and WAM next-frame supervision.
-- [x] Implement synthetic trajectory generator for zero-dependency local testing.
-- [x] Implement model wrappers: $\pi_{0.5}$ policy interface & GR-1 WAM interface.
-- [x] Implement the `ImaginationRanker` synergy module.
-- [x] Add automated unit tests.
+### Phase 1: Scaffolding (done)
+- [x] Repository layout, uv tooling, submodules (`openpi`, `calvin`, `GR-1`).
 
-### Phase 2: Dataset Adapters & Pretrained Setup
-- [x] Implement CALVIN dataset adapter (`src/data/calvin_adapter.py`) supporting step NPZs and `auto_lang_ann.npy`.
-- [x] Implement LeRobot dataset adapter (`src/data/lerobot_adapter.py`) supporting episode bundles and HuggingFace records.
-- [x] Build sample data builder CLI (`scripts/download_sample_data.py`).
-- [x] Add automated adapter test coverage (`tests/test_adapters.py`).
-- [x] Clone and integrate `openpi` submodule for $\pi_{0.5}$ (`external/openpi`).
-- [x] Clone and integrate `GR-1` submodule (`external/GR-1`) with checkpoint bindings.
-- [x] Build checkpoint manager CLI (`scripts/download_checkpoints.py`).
-- [x] Wire model classes to dynamically detect and hook into submodules (`src/models/vla/pi05_policy.py`, `src/models/wam/gr1_wam.py`).
-- [x] Implement real neural forward execution dispatch: `policy.infer(...)` for $\pi_{0.5}$ and `policy(...)`/`step()` for GR-1.
-- [x] Add model wiring and live dispatch test coverage (`tests/test_model_wiring.py`).
+### Phase 2: Real pipelines (done; verified on the CALVIN debug split)
+- [x] CALVIN raw-split reader (`src/calvin/dataset.py`); debug split downloaded via `scripts/calvin/download_data.sh`.
+- [x] Real CALVIN simulator wrapper, headless EGL (`src/calvin/env.py`).
+- [x] Official multistep evaluator with upstream sequences and initial states (parity-tested), resumable (`src/calvin/evaluate.py`).
+- [x] pi0.5: CALVIN→LeRobot conversion, openpi transforms + TrainConfigs (LoRA / full), norm stats, train + serve
+      scripts, multi-candidate server (`openpi_calvin/`, `scripts/pi05/`). Verified up to a fully transformed training batch.
+- [x] pi0.5 websocket client policy (`src/policies/pi05.py`).
+- [x] ACWM model, frozen encoders, training loop (`src/models/acwm/`, `src/training/`); 300-step smoke run on debug data.
+- [x] ACWM policy and pi0.5+ACWM synergy policy; closed-loop smoke runs in the real simulator.
+- [x] Tests: causality invariants, protocol parity, policies, evaluator (`tests/`).
 
-### Phase 3: Closed-Loop Simulation & Evaluation Harness
-- [x] Implement CALVIN simulation environment wrapper (`src/envs/calvin_env.py`).
-- [x] Implement multi-step policy evaluation runner (`src/evaluators/benchmark_runner.py`).
-- [x] Implement closed-loop benchmark comparison CLI (`scripts/run_benchmark_eval.py`).
-- [x] Add automated evaluation harness test coverage (`tests/test_evaluation.py`).
-- [ ] Connect remote/GPU compute for full model weight fine-tuning.
+### Phase 3: Training at scale (needs data + GPU)
+- [ ] Download `task_ABC_D` (~517 GB).
+- [ ] Fine-tune pi0.5 (LoRA needs a GPU with more than 22.5 GB; the local RTX 5060 has 8 GB, so use a remote GPU).
+- [ ] Train ACWM on ABC (fits the local 8 GB GPU with `configs/acwm/calvin_abc.yaml`).
+- [ ] Baselines: pi0.5 and ACWM-policy average length on ABC→D (1000 chains).
 
-### Phase 3: Fine-Tuning & Closed-Loop Evaluation
-- [ ] Fine-tune $\pi_{0.5}$ on CALVIN/ALOHA dataset using LoRA.
-- [ ] Fine-tune GR-1 on identical dataset split.
-- [ ] Evaluate baseline task completion rates in closed-loop simulation.
-
-### Phase 4: Synergy Experiments
-- [ ] Run closed-loop rollouts using $\pi_{0.5} + \text{GR-1}$ Imagination Re-ranking.
-- [ ] Quantify success rate improvement and rollout failure modes.
-- [ ] Log visual imagination predictions alongside executed trajectories.
+### Phase 4: Synergy experiments
+- [ ] pi0.5 + ACWM re-ranking on ABC→D; sweep K, horizon, score weights.
+- [ ] Measure ACWM imagination quality: latent/state error vs. rollout depth on held-out data.
+- [ ] Failure analysis per task (`summary.json` per_task, `synergy_decisions.jsonl`).
+- [ ] Optional: latent→pixel decoder to visualise imagined futures.

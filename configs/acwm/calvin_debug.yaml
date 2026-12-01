@@ -1,0 +1,22 @@
+# Smoke-test config: CALVIN debug dataset (scripts/calvin/download_data.sh debug), fits an 8 GB GPU.
+data:
+  train_dir: data/calvin/calvin_debug_dataset/training
+  val_dir: data/calvin/calvin_debug_dataset/validation
+  num_workers: 4
+model:
+  encoder: dinov2_vits14
+  latent_grid: 4
+  d_model: 256
+  n_layers: 4
+  n_heads: 4
+  history_len: 10
+  action_chunk: 10
+train:
+  batch_size: 8
+  max_steps: 500
+  warmup_steps: 50
+  log_every: 25
+  val_every: 250
+  val_batches: 10
+  save_every: 250
+  out_dir: outputs/acwm/debug

@@ -4,24 +4,45 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "action_models"
-version = "0.1.0"
-description = "Testbed for Vision-Language-Action (VLA) and World Action Models (WAM)"
+version = "0.2.0"
+description = "Testbed for Vision-Language-Action models (pi0.5) and action-conditioned world-action models on CALVIN"
 readme = "README.md"
-requires-python = ">=3.10"
+# calvin_env (hydra 1.x, numpy-quaternion, old gym) is only reliable on Python 3.10.
+requires-python = ">=3.10,<3.11"
 dependencies = [
-    "numpy>=1.24.0",
+    "numpy>=1.24,<2",
     "pyyaml>=6.0",
+    "torch>=2.7",          # >= 2.7 for RTX 50-series (sm_120) support
+    "torchvision>=0.22",
+    "timm>=1.0.9",
+    "tqdm",
+    "imageio[ffmpeg]",
+    "omegaconf>=2.1",
+    "hydra-core>=1.1",
+    "openpi-client",       # websocket client for the pi0.5 server
 ]
 
 [project.optional-dependencies]
-dev = [
-    "pytest>=7.0.0",
-]
-gpu = [
-    "torch>=2.2.0",
-    "torchvision>=0.17.0",
-]
+# Real CALVIN simulator (PyBullet, headless EGL rendering).
+calvin = ["calvin-env"]
+# Embed instructions that are not in CALVIN's shipped embedding tables.
+lang = ["sentence-transformers"]
+dev = ["pytest>=7.0.0"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+openpi-client = { path = "external/openpi/packages/openpi-client", editable = true }
+calvin-env = { path = "external/calvin/calvin_env", editable = true }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
 
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["src*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

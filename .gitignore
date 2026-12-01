@@ -41,3 +41,6 @@ outputs/
 logs/
 wandb/
 .pytest_cache/
+
+# openpi norm stats (regenerate with scripts/pi05/compute_norm_stats.py)
+/assets/
