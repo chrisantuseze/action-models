@@ -85,8 +85,9 @@ Configs (`openpi_calvin/config.py`, registered into openpi at runtime):
 * `pi05_calvin_lora`: LoRA, batch 32, 30k steps.
 * `pi05_calvin`: full fine-tune.
 
-Both use action horizon 10, start from `gs://openpi-assets/checkpoints/pi05_base`, and use 15-d `robot_obs`
-state with 7-d `rel_actions`. Observations: static camera → base view, gripper camera → wrist view.
+Both use action horizon 10, start from `gs://openpi-assets/checkpoints/pi05_base`, and use 7-d `rel_actions`.
+State is `robot_obs` with roll and yaw as sin/cos (17-d, `src/calvin/state.py`), but pi0.5 ignores it while
+`discrete_state_input=False`. Observations: static camera → base view, gripper camera → wrist view.
 
 ### 2. ACWM (main env)
 

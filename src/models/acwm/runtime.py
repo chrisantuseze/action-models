@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional, Sequence, Union
 import numpy as np
 import torch
 
+from ...calvin.state import STATE_DIM, encode_state
 from .config import ACWMConfig
 from .encoders import FrozenImageEncoder, encoder_dim
 from .model import ACWM
@@ -81,6 +82,11 @@ class ACWMRuntime:
     def load(cls, path: Union[str, Path], device="cpu") -> "ACWMRuntime":
         ckpt = torch.load(path, map_location="cpu", weights_only=False)
         cfg = ACWMConfig.from_dict(ckpt["config"])
+        if cfg.state_dim != STATE_DIM:
+            raise ValueError(
+                f"{path} was trained with state_dim={cfg.state_dim}, but states are now encoded to {STATE_DIM} dims "
+                "(sin/cos roll and yaw); retrain it."
+            )
         rt = cls.build(cfg, device=device)
         rt.model.load_state_dict(ckpt["model"])
         rt.language = LanguageTable(ckpt.get("language"))
@@ -124,8 +130,8 @@ class ObsHistory:
             raise RuntimeError("observe() called twice without record_action() in between")
         T = self.rt.cfg.history_len
         self.latents = (self.latents + [self.rt.encode_obs(obs)])[-T:]
-        robot_obs = torch.as_tensor(np.asarray(obs["robot_obs"], np.float32), device=self.rt.device)
-        self.states = (self.states + [robot_obs])[-T:]
+        state = torch.as_tensor(encode_state(obs["robot_obs"]), device=self.rt.device)
+        self.states = (self.states + [state])[-T:]
         self.actions = self.actions[-(T - 1):] if T > 1 else []
 
     def record_action(self, action: np.ndarray) -> None:

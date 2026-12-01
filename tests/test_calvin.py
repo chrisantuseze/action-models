@@ -11,6 +11,7 @@ import numpy as np
 from src.calvin.constants import CALVIN_ROOT
 from src.calvin.dataset import CalvinSplit, create_mock_split
 from src.calvin.evaluate import EvalConfig, MultistepEvaluator, summarize, ChainResult
+from src.calvin.state import STATE_DIM
 from src.calvin.sequences import (
     count_success,
     fnv1_32,
@@ -47,7 +48,7 @@ class TestCalvinSplit(unittest.TestCase):
         self.assertEqual(len(ds), 3 * (24 - 6))
         item = ds[len(ds) // 3 - 1]  # last window of the first segment: t0 = 17, frames 17..23
         self.assertEqual(item["rgb_static"].shape, (7, 200, 200, 3))
-        self.assertEqual(item["states"].shape, (7, 15))
+        self.assertEqual(item["states"].shape, (7, STATE_DIM))
         self.assertEqual(item["actions"].shape, (6, 7))
         self.assertEqual(item["action_targets"].shape, (6, 4, 7))
         # t = 5 is step 22: only a_22, a_23 lie inside the segment (end = 23)

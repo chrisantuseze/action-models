@@ -3,6 +3,8 @@
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any, Dict, Tuple
 
+from ...calvin.state import STATE_DIM
+
 
 @dataclass
 class ACWMConfig:
@@ -13,7 +15,7 @@ class ACWMConfig:
     cameras: Tuple[str, ...] = ("rgb_static", "rgb_gripper")
 
     # --- Interfaces ----------------------------------------------------------------------------------
-    state_dim: int = 15  # CALVIN robot_obs
+    state_dim: int = STATE_DIM  # encoded robot_obs, see src/calvin/state.py
     action_dim: int = 7  # CALVIN rel_actions (last dim = gripper in {-1, 1})
     lang_dim: int = 384  # CALVIN ships paraphrase-MiniLM-L3-v2 instruction embeddings
 

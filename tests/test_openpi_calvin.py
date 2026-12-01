@@ -35,6 +35,7 @@ class TestOpenpiCalvin(unittest.TestCase):
         from openpi.models import model as _model
 
         from openpi_calvin.calvin_policy import CalvinInputs, CalvinOutputs
+        from src.calvin.state import encode_state
         from src.policies.pi05 import calvin_obs_to_openpi
 
         obs = {
@@ -45,7 +46,7 @@ class TestOpenpiCalvin(unittest.TestCase):
         self.assertEqual(out["image"]["base_0_rgb"].shape, (200, 200, 3))
         self.assertEqual(out["image"]["left_wrist_0_rgb"].shape, (84, 84, 3))
         self.assertFalse(out["image_mask"]["right_wrist_0_rgb"])
-        np.testing.assert_array_equal(out["state"], np.arange(15))
+        np.testing.assert_allclose(out["state"], encode_state(np.arange(15)), atol=1e-6)
         self.assertEqual(out["prompt"], "open the drawer")
         self.assertEqual(CalvinOutputs()({"actions": np.zeros((10, 32))})["actions"].shape, (10, 7))
 

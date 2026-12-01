@@ -67,6 +67,18 @@
 - [x] ACWM policy and pi0.5+ACWM synergy policy; closed-loop smoke runs in the real simulator.
 - [x] Tests: causality invariants, protocol parity, policies, evaluator (`tests/`).
 
+### Handoff (2026-12-01, moving to a >=32 GB server)
+* State: roll and yaw are now sin/cos (17-d, `src/calvin/state.py`). ACWM checkpoints and norm stats made before this are invalid.
+* pi0.5 has never been trained or served with a real checkpoint, and no benchmark numbers exist.
+* pi0.5 ignores state with `discrete_state_input=False`. To decide before the fine-tune: keep it, or enable it
+  (which also needs the norm stats recomputed and the token length checked).
+* Not in git, recreate on the server: both venvs, `data/`, `assets/`, `outputs/`, `checkpoints/`.
+  Clone with `--recurse-submodules` (`external/calvin` nests `calvin_env`).
+* To decide: scale up `configs/acwm/calvin_abc.yaml` for 32 GB; add a GreenWAM baseline adapter.
+* World model: keep ACWM. GreenWAM (CALVIN ABC->D avg len 4.64, no training code) as baseline policy; OpenWAM
+  (arXiv 2610.07922) forward-dynamics mode as optional ranking comparison.
+* `src/data/` is legacy and unused by the CALVIN pipeline.
+
 ### Phase 3: Training at scale (needs data + GPU)
 - [ ] Download `task_ABC_D` (~517 GB).
 - [ ] Fine-tune pi0.5 (LoRA needs a GPU with more than 22.5 GB; the local RTX 5060 has 8 GB, so use a remote GPU).

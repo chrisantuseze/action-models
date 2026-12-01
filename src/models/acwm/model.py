@@ -22,6 +22,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from ...calvin.state import SIN_COS_PAIRS
 from .config import ACWMConfig
 
 
@@ -70,6 +71,14 @@ class ACWM(nn.Module):
     def denormalize_state(self, s: torch.Tensor) -> torch.Tensor:
         return s * self.state_std + self.state_mean
 
+    @staticmethod
+    def project_state(s: torch.Tensor) -> torch.Tensor:
+        """Puts predicted (sin, cos) pairs back on the unit circle so rollouts feed the model valid states."""
+        s = s.clone()
+        for pair in SIN_COS_PAIRS:
+            s[..., list(pair)] = F.normalize(s[..., list(pair)], dim=-1)
+        return s
+
     def _attn_mask(self, T: int, device: torch.device) -> torch.Tensor:
         key = (T, device)
         if key not in self._mask_cache:
@@ -84,7 +93,7 @@ class ACWM(nn.Module):
     def forward(
         self,
         latents: torch.Tensor,  # (B, T, N, D_lat)
-        states: torch.Tensor,  # (B, T, S) raw robot_obs
+        states: torch.Tensor,  # (B, T, S) encoded states (src/calvin/state.py)
         actions: torch.Tensor,  # (B, T, A); the slot at the last step may be anything when only the
         #                          state-token read-outs of that step are used (it is causally masked)
         lang: torch.Tensor,  # (B, L)
@@ -178,7 +187,7 @@ class ACWM(nn.Module):
             if h == H:
                 break
             nl = out["next_latent"][:, -1:]
-            ns = self.denormalize_state(out["next_state_norm"][:, -1:])
+            ns = self.project_state(self.denormalize_state(out["next_state_norm"][:, -1:]))
             img_lat.append(nl)
             img_state.append(ns)
             lat, st = torch.cat([lat, nl], 1), torch.cat([st, ns], 1)

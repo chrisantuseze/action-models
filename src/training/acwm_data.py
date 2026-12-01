@@ -8,6 +8,7 @@ import torch
 from torch.utils.data import Dataset
 
 from ..calvin.dataset import CalvinSplit
+from ..calvin.state import SIN_COS_PAIRS, encode_state
 
 
 class CalvinWindowDataset(Dataset):
@@ -15,7 +16,7 @@ class CalvinWindowDataset(Dataset):
     one annotated segment. Returned arrays (T = history_len, k = action_chunk):
 
         <camera>        (T+1, H, W, 3) uint8     frames t0 .. t0+T
-        states          (T+1, 15)      float32   robot_obs  t0 .. t0+T
+        states          (T+1, 17)      float32   encoded robot_obs  t0 .. t0+T
         actions         (T, 7)         float32   rel_actions executed at t0 .. t0+T-1 (dynamics inputs)
         action_targets  (T, k, 7)      float32   a_{t:t+k} for each t (action-head targets)
         action_mask     (T, k)         float32   0 where t+j runs past the segment's end (next task)
@@ -71,7 +72,7 @@ class CalvinWindowDataset(Dataset):
         steps = np.arange(t0, t0 + T)
         item = {cam: frames[cam] for cam in self.cameras}
         item.update(
-            states=frames["robot_obs"].astype(np.float32),
+            states=encode_state(frames["robot_obs"]),
             actions=frames["rel_actions"][:T].astype(np.float32),
             action_targets=targets,
             action_mask=mask,
@@ -81,14 +82,22 @@ class CalvinWindowDataset(Dataset):
         return item
 
 
+# cos(roll) barely varies (std ~0.003); without a floor, small tilts become huge normalised values.
+SIN_COS_MIN_STD = 0.05
+
+
 def estimate_state_stats(split: CalvinSplit, max_frames: int = 20000, seed: int = 0) -> Tuple[np.ndarray, np.ndarray]:
-    """Mean / std of robot_obs over (a random subset of) annotated frames."""
+    """Mean / std of the encoded state over (a random subset of) annotated frames."""
     steps = np.unique(np.concatenate([np.arange(s.start, s.end + 1) for s in split.segments]))
     rng = np.random.default_rng(seed)
     if len(steps) > max_frames:
         steps = rng.choice(steps, max_frames, replace=False)
-    obs = np.stack([split.load_step(int(s), keys=("robot_obs",))["robot_obs"] for s in steps]).astype(np.float64)
-    return obs.mean(0).astype(np.float32), obs.std(0).astype(np.float32)
+    obs = np.stack([split.load_step(int(s), keys=("robot_obs",))["robot_obs"] for s in steps])
+    obs = encode_state(obs).astype(np.float64)
+    std = obs.std(0)
+    dims = [i for pair in SIN_COS_PAIRS for i in pair]
+    std[dims] = np.maximum(std[dims], SIN_COS_MIN_STD)
+    return obs.mean(0).astype(np.float32), std.astype(np.float32)
 
 
 def to_device(batch: Dict[str, torch.Tensor], device: torch.device) -> Dict[str, torch.Tensor]:
